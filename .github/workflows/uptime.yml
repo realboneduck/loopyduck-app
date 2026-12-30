@@ -1,0 +1,34 @@
+# Uptime check for loopyduck's sites. Every 30 minutes it asks each address for an answer; if one doesn't answer 200
+# after three tries a minute apart, the run fails and GitHub emails the account that published this file.
+# (Published to realboneduck/loopyduck-app as .github/workflows/uptime.yml by tools/deploy_pages.js.)
+name: Uptime
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check each address
+        run: |
+          down=0
+          for url in https://hub.loopyduck.app/api/health https://loopyduck.app/api/health https://web.loopyduck.app/; do
+            code=000
+            for try in 1 2 3; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$url?check=$(date +%s)" || true)
+              [ "$code" = "200" ] && break
+              [ "$try" = "3" ] || sleep 60
+            done
+            echo "$url $code"
+            if [ "$code" != "200" ]; then
+              down=1
+              echo "::error::$url answered $code"
+            fi
+          done
+          exit $down
